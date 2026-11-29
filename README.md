@@ -40,10 +40,13 @@ Database:
 * t2_externalboot - varchar(255) - State of External Boot, T2 and Apple Silicon Macs only
 * activation_lock - varchar(255) - Status of Activation lock
 * filevault_status - boolean - FileVault encrypted or unencrypted
-* filevault_users - varchar(255) - FileVault enabled users
+* filevault_users - text - FileVault enabled users
 * as_security_mode - varchar(255) - Security Mode, Apple Silicon Macs only
 * as_third_party_kexts - varchar(255) - 3rd party kexts allowed, Apple Silicon Macs only
 * as_user_mdm_control - varchar(255) - User allowed MDM control, Apple Silicon Macs only
 * as_dep_mdm_control - varchar(255) - DEP allowed MDM control, Apple Silicon Macs only
 * apple_setup_timestamp - bigint - Timestamp of when .AppleSetupDone file was created
 * console_session_locked - int - If console session is locked or not and how it is un/locked
+* edr_present - boolean - EDR product present
+* edr_vendor - varchar(255) - EDR vendor name
+* edr_active - boolean - EDR active

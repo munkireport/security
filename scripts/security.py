@@ -8,12 +8,37 @@ import sys
 import subprocess
 import grp
 import platform
+import plistlib
+import datetime
 
 sys.path.insert(0, '/usr/local/munkireport')
 
-from munkilib import FoundationPlist
+try:
+    from munkilib import FoundationPlist  # type: ignore
+except Exception:
+    class FoundationPlist:  # Minimal fallback for local testing
+        @staticmethod
+        def readPlistFromString(data):
+            if isinstance(data, bytes):
+                return plistlib.loads(data)
+            return plistlib.loads(data.encode('utf-8', errors='ignore'))
 
-from Foundation import CFPreferencesCopyAppValue
+        @staticmethod
+        def writePlist(obj, path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as fh:
+                plistlib.dump(obj, fh, fmt=plistlib.FMT_XML)
+
+        @staticmethod
+        def readPlist(path):
+            with open(path, 'rb') as fh:
+                return plistlib.load(fh)
+
+try:
+    from Foundation import CFPreferencesCopyAppValue  # type: ignore
+except Exception:
+    def CFPreferencesCopyAppValue(key, domain):
+        return None
 
 # Disable PyLint complaining about 'invalid' names and lines too long
 # pylint: disable=C0103
@@ -698,6 +723,498 @@ def getDarwinVersion():
     darwin_version_tuple = platform.release().split('.')
     return int(darwin_version_tuple[0])
 
+def _safe_run(cmd):
+    try:
+        sp = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out, err = sp.communicate()
+        return out.decode("utf-8", errors="ignore"), err.decode("utf-8", errors="ignore"), sp.returncode
+    except Exception:
+        return "", "", 1
+
+def _list_system_extensions():
+    out, err, rc = _safe_run(['/usr/bin/systemextensionsctl', 'list'])
+    # Some macOS versions emit valid output but return a non-zero exit code.
+    # Always return whatever output we received to avoid false negatives.
+    return out
+
+def _list_launchctl():
+    out, err, rc = _safe_run(['/bin/launchctl', 'list'])
+    if rc != 0:
+        return ""
+    return out
+
+def _list_launchd_plists():
+    paths = []
+    try:
+        for d in ['/Library/LaunchDaemons', '/Library/LaunchAgents']:
+            if os.path.isdir(d):
+                for name in os.listdir(d):
+                    if name.endswith('.plist'):
+                        paths.append(os.path.join(d, name))
+    except Exception:
+        pass
+    return paths
+
+def _path_exists_any(paths):
+    for p in paths:
+        if os.path.exists(p):
+            return True
+    return False
+
+def _pgrep(pattern: str) -> bool:
+    """Return True if pgrep finds a matching process name/args."""
+    try:
+        sp = subprocess.Popen(['/usr/bin/pgrep', '-fl', pattern], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out, err = sp.communicate()
+        return sp.returncode == 0 and bool(out.decode('utf-8', errors='ignore').strip())
+    except Exception:
+        return False
+
+def detect_edr_vendor():
+    """Detect EDR presence/vendor/active from client-only fresh signals.
+    Returns (present:int, vendor:str, active:int).
+    """
+    system_ext = _list_system_extensions()
+    launchctl_list = _list_launchctl()
+    launchd_plists = _list_launchd_plists()
+    process_list, _err, _rc = _safe_run(['/bin/ps', 'aux'])
+
+    # Special-case detection for Mosyle Security to avoid confusing it with Mosyle MDM
+    def detect_mosyle_security(proc_text: str = ''):
+        # Only treat Mosyle Security as present/active when the detection process is running
+        if proc_text and ('com.mosyle.macos.security.detection' in proc_text):
+            return 1, 1
+        return 0, 0
+
+    # Prefer explicit Mosyle Security detection and return early if found
+    try:
+        mos_present, mos_active = detect_mosyle_security(process_list)
+        if mos_present:
+            return 1, 'Mosyle Security', mos_active
+    except Exception:
+        pass
+
+    vendor_patterns = {
+        'Bitdefender': [
+            'bitdefender', 'epsecurity', 'bdldaemon', 'endpoint security for mac', 'com.bitdefender', 'com.epsecurity'
+        ],
+        'Malwarebytes/ThreatDown': [
+            'com.malwarebytes.', 'malwarebytes', 'threatdown'
+        ],
+        # Intentionally omit generic 'com.mosyle' to avoid misidentifying Mosyle MDM as Security
+        'SentinelOne': [
+            'sentinelone', 'sentinelctl', 'sentineld', 'com.sentinelone', 'sentinel-agent.bundle'
+        ],
+        'CrowdStrike': [
+            'crowdstrike', 'falcon', 'com.crowdstrike.falcon.agent', '/applications/falcon.app'
+        ],
+        'Microsoft Defender': [
+            'mdatp', 'microsoft defender', 'com.microsoft.wdav', '/library/application support/microsoft/defender'
+        ],
+        'VMware Carbon Black': [
+            'carbon black', 'vmware carbonblack', 'com.vmware.carbonblack', 'com.carbonblack', 'cbcloud'
+        ],
+        'Sophos': [
+            'sophos', 'com.sophos'
+        ],
+        'Jamf Protect': [
+            'jamf protect', 'jamfprotect', 'com.jamf.protect'
+        ],
+        'Trellix/McAfee': [
+            'trellix', 'mcafee', 'com.mcafee', 'com.trellix'
+        ],
+        'Symantec/Broadcom': [
+            'symantec', 'broadcom', 'com.symantec', 'com.broadcom'
+        ],
+        'Trend Micro': [
+            'trend micro', 'com.trendmicro'
+        ],
+        'Cylance': [
+            'cylance', 'com.cylance'
+        ],
+        'Cybereason': [
+            'cybereason', 'com.cybereason'
+        ],
+        'Palo Alto Cortex XDR': [
+            'cortex xdr', 'palo alto', 'com.paloaltonetworks'
+        ],
+        'Cisco Secure Endpoint': [
+            'cisco secure endpoint', 'cisco amp', 'com.cisco.amp', 'com.cisco.secureendpoint'
+        ],
+        'ESET': [
+            ' com.eset.', '\ncom.eset.', '/library/application support/eset', '/library/launchdaemons/com.eset.'
+        ],
+        'Kaspersky': [
+            'kaspersky', 'com.kaspersky'
+        ],
+        'Elastic': [
+            'elastic endpoint', 'co.elastic.endpoint'
+        ],
+        'Fortinet': [
+            'fortiedr', 'forticlient', 'com.fortinet'
+        ],
+        'Webroot': [
+            'webroot', 'com.webroot'
+        ],
+        'Acronis': [
+            'acronis', 'com.acronis'
+        ],
+        'Huntress': [
+            'huntress', 'com.huntress'
+        ],
+        'Uptycs': [
+            'uptycs', 'com.uptycs'
+        ],
+        'LimaCharlie': [
+            'limacharlie', 'refraction point', 'com.refractionpoint'
+        ],
+        'F-Secure/WithSecure': [
+            'f-secure', 'withsecure', 'com.f-secure', 'com.withsecure'
+        ],
+        'Check Point': [
+            'com.checkpoint'
+        ],
+        'Vipre': [
+            'vipre', 'com.vipre'
+        ],
+        'Kandji EDR': [
+            'kandji edr', 'kandji endpoint', 'com.kandji'
+        ],
+    }
+
+    # System Extension identifiers known per vendor (lowercased). For these vendors, require
+    # systemextensionsctl to show the vendor extension as present/activated.
+    vendor_system_ext_hints = {
+        'CrowdStrike': ['com.crowdstrike.falcon.agent'],
+        'Mosyle Security': ['com.mosyle.macos.security.detection'],
+        'SentinelOne': ['com.sentinelone.network-monitoring'],
+        'Bitdefender': ['com.bitdefender.cst.net.dci.dci-network-extension', 'com.bitdefender.agentui.sp'],
+        'Malwarebytes/ThreatDown': ['com.malwarebytes.mbam.rtprotection'],
+        'Avast': ['com.avast.antivirus.systemextension']
+    }
+
+    evidence_text = '\n'.join([
+        system_ext or '',
+        launchctl_list or '',
+        '\n'.join(launchd_plists) or '',
+        process_list or '',
+    ]).lower()
+
+    detected_vendor = ''
+    detected_present = 0
+    detected_active = 0
+
+    # Prefer direct system extension presence when available
+    lower_system_ext = (system_ext or '').lower()
+    for vendor, hints in vendor_system_ext_hints.items():
+        if any(h in lower_system_ext for h in hints):
+            detected_vendor = vendor
+            detected_present = 1
+            break
+
+    # Fallback to generic evidence patterns when no system extension presence detected
+    if not detected_present:
+        for vendor, patterns in vendor_patterns.items():
+            for pat in patterns:
+                if pat in evidence_text:
+                    # Special gate for Malwarebytes: only treat as EDR when RT + engine are truly running
+                    if vendor == 'Malwarebytes/ThreatDown' and not is_malwarebytes_edr_enabled(launchctl_list, process_list):
+                        continue
+                    detected_vendor = vendor
+                    detected_present = 1
+                    break
+            if detected_present:
+                break
+
+    # Harden Malwarebytes/ThreatDown detection: require ES system extension or loaded RT daemon
+    def is_malwarebytes_edr_enabled(launchctl_text: str, proc_text: str) -> bool:
+        l = (launchctl_text or '').lower()
+        # Require ALL: launchd label with PID, RT process, and engine sys ext process (paid)
+        has_loaded_label = False
+        if 'com.malwarebytes.mbam.rtprotection.daemon' in l:
+            for line in l.splitlines()[1:]:
+                parts = line.split()
+                if parts and parts[0].isdigit() and 'com.malwarebytes.mbam.rtprotection.daemon' in line:
+                    has_loaded_label = True
+                    break
+        has_rt_process = _pgrep('com.malwarebytes.mbam.rtprotection.daemon') or _pgrep('RTProtectionDaemon')
+        has_engine_process = _pgrep('com.malwarebytes.mbam.engine.sys.ext')
+        return bool(has_loaded_label and has_rt_process and has_engine_process)
+
+    if detected_vendor == 'Malwarebytes/ThreatDown':
+        if not is_malwarebytes_edr_enabled(launchctl_list, process_list):
+            # Consider this non-EDR (free/on-demand) → clear detection
+            detected_vendor = ''
+            detected_present = 0
+            detected_active = 0
+
+    if detected_present:
+        # Determine active: prefer strong runtime signals
+        lower_launchctl = (launchctl_list or '').lower()
+
+        vendor_label_hints = {
+            'Bitdefender': ['com.epsecurity', 'com.bitdefender'],
+            'Malwarebytes/ThreatDown': ['com.malwarebytes'],
+            'Mosyle Security': ['com.mosyle.macos.security'],
+            'SentinelOne': ['com.sentinelone.sentineld', 'sentinel'],
+            'CrowdStrike': ['com.crowdstrike.falcon.agent'],
+            'Microsoft Defender': ['com.microsoft.wdav'],
+            'VMware Carbon Black': ['com.vmware.carbonblack', 'com.carbonblack'],
+            'Sophos': ['com.sophos'],
+            'Jamf Protect': ['com.jamf.protect'],
+            'Trellix/McAfee': ['com.mcafee', 'com.trellix'],
+            'Symantec/Broadcom': ['com.symantec', 'com.broadcom'],
+            'Trend Micro': ['com.trendmicro'],
+            'Cylance': ['com.cylance'],
+            'Cybereason': ['com.cybereason'],
+            'Palo Alto Cortex XDR': ['com.paloaltonetworks'],
+            'Cisco Secure Endpoint': ['com.cisco.amp', 'com.cisco.secureendpoint'],
+            'ESET': ['com.eset'],
+            'Kaspersky': ['com.kaspersky'],
+            'Elastic': ['co.elastic.endpoint'],
+            'Fortinet': ['com.fortinet'],
+            'Webroot': ['com.webroot'],
+            'Acronis': ['com.acronis'],
+            'Huntress': ['com.huntress'],
+            'Uptycs': ['com.uptycs'],
+            'LimaCharlie': ['com.refractionpoint'],
+            'F-Secure/WithSecure': ['com.f-secure', 'com.withsecure'],
+            'Check Point': ['com.checkpoint'],
+            'Vipre': ['com.vipre'],
+            'Kandji EDR': ['com.kandji'],
+            'Avast': ['com.avast']
+        }
+
+        # vendor_system_ext_hints defined above
+
+        def launchd_has_running_label(hints):
+            if not lower_launchctl:
+                return False
+            for line in lower_launchctl.splitlines()[1:]:
+                parts = line.split()
+                if not parts:
+                    continue
+                pid_is_num = parts[0].isdigit()
+                line_has_hint = any(hint in line for hint in hints)
+                if pid_is_num and line_has_hint:
+                    return True
+            return False
+
+        # Strict activation policy: if vendor has a known System Extension identifier, require it to be "activated".
+        ext_hints = [h.lower() for h in vendor_system_ext_hints.get(detected_vendor, [])]
+        ext_activated_ok = False
+        if ext_hints:
+            ext_activated_ok = ('activated' in lower_system_ext) and any(h in lower_system_ext for h in ext_hints)
+
+        # Determine active per vendor
+        if detected_vendor == 'Malwarebytes/ThreatDown':
+            # Require both RT+engine signals and the system extension activated when known
+            detected_active = 1 if (is_malwarebytes_edr_enabled(launchctl_list, process_list) and (ext_activated_ok or not ext_hints)) else 0
+        elif ext_hints:
+            # Vendors with known system extensions: require extension to be activated
+            detected_active = 1 if ext_activated_ok else 0
+        else:
+            # Fallback for vendors without known ext ids: use previous signals
+            active_signals = []
+            ext_vendor_hints = vendor_label_hints.get(detected_vendor, [])
+            active_signals.append(launchd_has_running_label(ext_vendor_hints))
+            if detected_vendor == 'Bitdefender':
+                active_signals.append('bdldaemon' in evidence_text)
+                active_signals.append('com.epsecurity' in evidence_text)
+            elif detected_vendor == 'Mosyle Security':
+                active_signals.append('com.mosyle.macos.security' in evidence_text)
+            elif detected_vendor == 'SentinelOne':
+                active_signals.append('sentineld' in evidence_text or 'sentinelctl' in evidence_text)
+                active_signals.append('com.sentinelone' in evidence_text)
+            elif detected_vendor == 'CrowdStrike':
+                active_signals.append('falcon' in evidence_text and 'agent' in evidence_text)
+                active_signals.append('com.crowdstrike.falcon.agent' in evidence_text)
+            elif detected_vendor == 'Microsoft Defender':
+                active_signals.append('/usr/local/bin/mdatp' in evidence_text)
+                active_signals.append('com.microsoft.wdav' in evidence_text)
+            elif detected_vendor == 'VMware Carbon Black':
+                active_signals.append('com.vmware.carbonblack' in evidence_text or 'com.carbonblack' in evidence_text)
+            elif detected_vendor == 'Sophos':
+                active_signals.append('com.sophos' in evidence_text)
+            elif detected_vendor == 'Jamf Protect':
+                active_signals.append('com.jamf.protect' in evidence_text)
+            elif detected_vendor == 'Trellix/McAfee':
+                active_signals.append('com.mcafee' in evidence_text or 'com.trellix' in evidence_text)
+            elif detected_vendor == 'Symantec/Broadcom':
+                active_signals.append('com.symantec' in evidence_text or 'com.broadcom' in evidence_text)
+            elif detected_vendor == 'Trend Micro':
+                active_signals.append('com.trendmicro' in evidence_text)
+            elif detected_vendor == 'Cylance':
+                active_signals.append('com.cylance' in evidence_text)
+            elif detected_vendor == 'Cybereason':
+                active_signals.append('com.cybereason' in evidence_text)
+            elif detected_vendor == 'Palo Alto Cortex XDR':
+                active_signals.append('com.paloaltonetworks' in evidence_text)
+            elif detected_vendor == 'Cisco Secure Endpoint':
+                active_signals.append('com.cisco.amp' in evidence_text or 'com.cisco.secureendpoint' in evidence_text)
+            elif detected_vendor == 'ESET':
+                active_signals.append('com.eset' in evidence_text)
+            elif detected_vendor == 'Kaspersky':
+                active_signals.append('com.kaspersky' in evidence_text)
+            elif detected_vendor == 'Elastic':
+                active_signals.append('co.elastic.endpoint' in evidence_text)
+            elif detected_vendor == 'Fortinet':
+                active_signals.append('com.fortinet' in evidence_text)
+            elif detected_vendor == 'Webroot':
+                active_signals.append('com.webroot' in evidence_text)
+            elif detected_vendor == 'Acronis':
+                active_signals.append('com.acronis' in evidence_text)
+            elif detected_vendor == 'Huntress':
+                active_signals.append('com.huntress' in evidence_text)
+            elif detected_vendor == 'Uptycs':
+                active_signals.append('com.uptycs' in evidence_text)
+            elif detected_vendor == 'LimaCharlie':
+                active_signals.append('com.refractionpoint' in evidence_text)
+            elif detected_vendor == 'F-Secure/WithSecure':
+                active_signals.append('com.f-secure' in evidence_text or 'com.withsecure' in evidence_text)
+            elif detected_vendor == 'Check Point':
+                active_signals.append('com.checkpoint' in evidence_text)
+            elif detected_vendor == 'Vipre':
+                active_signals.append('com.vipre' in evidence_text)
+            elif detected_vendor == 'Kandji EDR':
+                active_signals.append('com.kandji' in evidence_text and 'endpoint' in evidence_text)
+            elif detected_vendor == 'Avast':
+                active_signals.append('com.avast' in evidence_text)
+            detected_active = 1 if any(active_signals) else 0
+
+    # Extra presence fallback: known install paths (do not mark active)
+    if not detected_present:
+        path_map = {
+            'Bitdefender': [
+                '/Applications/Endpoint Security for Mac.app',
+                '/Library/Bitdefender',
+                '/Library/LaunchDaemons/com.bitdefender.agent.plist',
+                '/Library/LaunchDaemons/com.epsecurity.'
+            ],
+            # Intentionally omit Malwarebytes path fallback to avoid free edition false positives
+            # Removed Mosyle Security app-path fallback to avoid false presence
+            'SentinelOne': [
+                '/Library/Sentinel',
+                '/Library/LaunchDaemons/com.sentinelone.sentineld.plist',
+                '/Library/SystemExtensions/com.sentinelone.sentinelsystemextension.systemextension'
+            ],
+            'CrowdStrike': [
+                '/Applications/Falcon.app',
+                '/Library/LaunchDaemons/com.crowdstrike.falcon.Agent.plist'
+            ],
+            'Microsoft Defender': [
+                '/usr/local/bin/mdatp',
+                '/Library/LaunchDaemons/com.microsoft.wdav.epsext.plist',
+                '/Library/Application Support/Microsoft/Defender'
+            ],
+            'VMware Carbon Black': [
+                '/Library/Application Support/VMware/CarbonBlack',
+                '/Library/LaunchDaemons/com.vmware.carbonblack.',
+                '/Library/LaunchDaemons/com.carbonblack.'
+            ],
+            'Sophos': [
+                '/Library/Application Support/Sophos',
+                '/Library/LaunchDaemons/com.sophos.'
+            ],
+            'Jamf Protect': [
+                '/Library/Application Support/JamfProtect',
+                '/Library/LaunchDaemons/com.jamf.protect.'
+            ],
+            'Trellix/McAfee': [
+                '/Library/McAfee',
+                '/Library/Application Support/McAfee',
+                '/Library/LaunchDaemons/com.mcafee.'
+            ],
+            'Symantec/Broadcom': [
+                '/Library/Application Support/Symantec',
+                '/Library/LaunchDaemons/com.symantec.'
+            ],
+            'Trend Micro': [
+                '/Library/Application Support/TrendMicro',
+                '/Library/LaunchDaemons/com.trendmicro.'
+            ],
+            'Cylance': [
+                '/Library/Application Support/Cylance',
+                '/Library/LaunchDaemons/com.cylance.'
+            ],
+            'Cybereason': [
+                '/Library/Application Support/Cybereason',
+                '/Library/LaunchDaemons/com.cybereason.'
+            ],
+            'Palo Alto Cortex XDR': [
+                '/Library/Application Support/PaloAltoNetworks',
+                '/Library/LaunchDaemons/com.paloaltonetworks.'
+            ],
+            'Cisco Secure Endpoint': [
+                '/Library/Application Support/Cisco/AMP',
+                '/Library/LaunchDaemons/com.cisco.amp.'
+            ],
+            'ESET': [
+                '/Library/Application Support/ESET',
+                '/Library/LaunchDaemons/com.eset.'
+            ],
+            'Kaspersky': [
+                '/Library/Application Support/Kaspersky Lab',
+                '/Library/LaunchDaemons/com.kaspersky.'
+            ],
+            'Elastic': [
+                '/Library/Application Support/Elastic/Endpoint',
+                '/Library/LaunchDaemons/co.elastic.endpoint.'
+            ],
+            'Fortinet': [
+                '/Library/Application Support/Fortinet',
+                '/Library/LaunchDaemons/com.fortinet.'
+            ],
+            'Webroot': [
+                '/Library/Application Support/Webroot',
+                '/Library/LaunchDaemons/com.webroot.'
+            ],
+            'Acronis': [
+                '/Library/Application Support/Acronis',
+                '/Library/LaunchDaemons/com.acronis.'
+            ],
+            'Huntress': [
+                '/Library/Application Support/Huntress',
+                '/Library/LaunchDaemons/com.huntress.'
+            ],
+            'Uptycs': [
+                '/Library/Application Support/Uptycs',
+                '/Library/LaunchDaemons/com.uptycs.'
+            ],
+            'LimaCharlie': [
+                '/Library/Application Support/RefractionPOINT',
+                '/Library/LaunchDaemons/com.refractionpoint.'
+            ],
+            'F-Secure/WithSecure': [
+                '/Library/Application Support/F-Secure',
+                '/Library/LaunchDaemons/com.f-secure.',
+                '/Library/LaunchDaemons/com.withsecure.'
+            ],
+            'Check Point': [
+                '/Library/Application Support/Checkpoint',
+                '/Library/LaunchDaemons/com.checkpoint.'
+            ],
+            'Vipre': [
+                '/Library/Application Support/Vipre',
+                '/Library/LaunchDaemons/com.vipre.'
+            ],
+            'Kandji EDR': [
+                '/Library/Application Support/Kandji',
+                '/Library/LaunchDaemons/com.kandji.'
+            ],
+        }
+        for vendor, paths in path_map.items():
+            exists = _path_exists_any([p for p in paths if not p.endswith('.')]) or any(
+                any(plist_path.startswith(p) for plist_path in launchd_plists) for p in paths if p.endswith('.')
+            )
+            if exists:
+                detected_vendor = vendor
+                detected_present = 1
+                detected_active = 0
+                break
+
+    return detected_present, detected_vendor, detected_active
+
 def main():
     """main"""
 
@@ -755,9 +1272,24 @@ def main():
 
     result.update(get_filevault_status())
 
+    # EDR presence/vendor/active (client evidence only)
+    try:
+        edr_present, edr_vendor, edr_active = detect_edr_vendor()
+        result.update({'edr_present': int(edr_present)})
+        result.update({'edr_active': int(edr_active)})
+        # Always write vendor; clear to empty string when not detected to avoid stale values
+        result.update({'edr_vendor': edr_vendor if edr_vendor else ''})
+    except Exception:
+        # On failure, still write explicit non-EDR values
+        result.update({'edr_present': 0, 'edr_active': 0, 'edr_vendor': ''})
+
     # Write results of checks to cache file
     cachedir = '%s/cache' % os.path.dirname(os.path.realpath(__file__))
     output_plist = os.path.join(cachedir, 'security.plist')
+    try:
+        os.makedirs(cachedir, exist_ok=True)
+    except Exception:
+        pass
     FoundationPlist.writePlist(result, output_plist)
 
 if __name__ == "__main__":
