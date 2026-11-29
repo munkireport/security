@@ -39,7 +39,7 @@
         "kext-loading": "KEXT Loading",
         "all-approved": "Open",
         "user-approved": "User Approved",
-        "all-allowed" : "Open"
+        "all-allowed": "Open"
     },
     "t2_secureboot": "Secure Boot",
     "t2_externalboot": "External Boot",
@@ -48,5 +48,28 @@
     "unlocked_screen_saver": "No - Screen Saver",
     "unlocked_display_off": "No - Display Off",
     "unsupported": "Unsupported",
-    "user_mdm_control": "User Allowed MDM Control"
+    "user_mdm_control": "User Allowed MDM Control",
+    "edr_present": "EDR Present",
+    "edr_vendor": "EDR Vendor",
+    "edr_active": "EDR Active",
+    "tooltips": {
+        "as_security_mode": "Apple silicon security: red reduced, yellow medium, green full.",
+        "gatekeeper": "Gatekeeper: red off, green on.",
+        "sip": "SIP: red off, green on.",
+        "ssh": "SSH: red off, green on.",
+        "firmware_password": "Firmware password: red off, green on.",
+        "filevault": "FileVault: red off, green on.",
+        "firewall": "Firewall off is red; on is green; stealth is blue.",
+        "edr_active": "Whether endpoint detection is running, not only installed.",
+        "edr_vendor": "Breakdown by detected endpoint detection product.",
+        "t2_externalboot": "External boot allowed is red; internal-only is green.",
+        "root_user": "Root enabled is red (risk); disabled is green.",
+        "screen_locked": "Unlocked is yellow; locked is green; no lock is blue.",
+        "skel": "All-approved vs user-approved kext loading (both informational).",
+        "activation_lock": "On is red (Apple ID); off is green; unsupported is blue.",
+        "third_party_kexts": "Third-party kexts allowed is red; disabled is green.",
+        "t2_secureboot": "Off is red; medium yellow; full security is green.",
+        "user_mdm_control": "User MDM control off is red; on is green.",
+        "dep_mdm_control": "DEP MDM control off is red; on is green."
+    }
 }

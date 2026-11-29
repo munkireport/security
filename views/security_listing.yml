@@ -1,4 +1,4 @@
-i18n_title: security.report
+i18n_title: security.security
 js_link: module/security/js/security
 table:
   - column: machine.computer_name
@@ -14,19 +14,22 @@ table:
   - {i18n_header: security.filevault_status, column: security.filevault_status, formatter: formatSecurityFileVaultEncrypted, filter: fv_state}
   - {i18n_header: security.gatekeeper, column: security.gatekeeper, formatter: formatSecurityGatekeeper, filter: gatekeeper_state}
   - {i18n_header: security.sip, column: security.sip, formatter: formatSecurityGatekeeper, filter: sip_state}
-  - {i18n_header: security.firmwarepw, column: security.firmwarepw, formatter: formatSecurityFirmwarePW}
+  - {i18n_header: security.firmwarepw, column: security.firmwarepw, formatter: formatSecurityFirmwarePW, filter: firmwarepw_state}
   - {i18n_header: security.firewall_state, column: security.firewall_state, formatter: formatSecurityFirewall, filter: firewall_state}
-  - {i18n_header: security.skel.kext-loading, column: security.skel_state, formatter: formatSecuritySKEL}
-  - {i18n_header: security.ssh_groups, column: security.ssh_groups}
-  - {i18n_header: security.ssh_users, column: security.ssh_users, filter: ssh_state}
-  - {i18n_header: security.ard_users, column: security.ard_users}
-  - {i18n_header: security.ard_groups, column: security.ard_groups}
+  - {i18n_header: security.skel.kext-loading, column: security.skel_state, formatter: formatSecuritySKEL, filter: skel_state}
+  - {i18n_header: security.ssh_groups, column: security.ssh_groups, formatter: formatSecuritySSHGroups}
+  - {i18n_header: security.ssh_users, column: security.ssh_users, formatter: formatSecuritySSHUsers, filter: ssh_state}
+  - {i18n_header: security.ard_users, column: security.ard_users, formatter: formatSecurityARDUsers}
+  - {i18n_header: security.ard_groups, column: security.ard_groups, formatter: formatSecurityARDGroups}
   - {i18n_header: security.apple_setup_timestamp, column: security.apple_setup_timestamp, formatter: formatSecuritytimestampToMoment}
-  - {i18n_header: security.root_user, column: security.root_user, formatter: formatSecurityRootUser}
+  - {i18n_header: security.root_user, column: security.root_user, formatter: formatSecurityRootUser, filter: root_user_state}
   - {i18n_header: security.t2_secureboot, column: security.t2_secureboot, formatter: formatSecuritySecureBoot}
   - {i18n_header: security.t2_externalboot, column: security.t2_externalboot, formatter: formatSecurityExternalBoot}
   - {i18n_header: security.security_mode, column: security.as_security_mode, formatter: formatASSecurityMode}
-  - {i18n_header: security.activation_lock_status, column: security.activation_lock, formatter: formatSecurityActivationLock}
-  - {i18n_header: security.third_party_kexts, column: security.as_third_party_kexts, formatter: formatSecurityThirdPartyKexts}
-  - {i18n_header: security.user_mdm_control, column: security.as_user_mdm_control, formatter: formatSecurityThirdPartyKexts}
-  - {i18n_header: security.dep_mdm_control, column: security.as_dep_mdm_control, formatter: formatSecurityThirdPartyKexts}
+  - {i18n_header: security.activation_lock_status, column: security.activation_lock, formatter: formatSecurityActivationLock, filter: activation_lock_state}
+  - {i18n_header: security.third_party_kexts, column: security.as_third_party_kexts, formatter: formatSecurityThirdPartyKexts, filter: third_party_kexts_state}
+  - {i18n_header: security.user_mdm_control, column: security.as_user_mdm_control, formatter: formatSecurityThirdPartyKexts, filter: user_mdm_control_state}
+  - {i18n_header: security.dep_mdm_control, column: security.as_dep_mdm_control, formatter: formatSecurityThirdPartyKexts, filter: dep_mdm_control_state}
+  - {i18n_header: security.edr_present, column: security.edr_present, formatter: formatSecurityEdrBool, filter: edr_present_state}
+  - {i18n_header: security.edr_active, column: security.edr_active, formatter: formatSecurityEdrBool, filter: edr_active_state}
+  - {i18n_header: security.edr_vendor, column: security.edr_vendor}

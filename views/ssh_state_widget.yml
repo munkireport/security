@@ -5,6 +5,7 @@ i18n_title: security.ssh_state
 listing_link: /show/listing/security/security
 icon: fa-terminal
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.ssh
 buttons:
   - label: enabled
     i18n_label: enabled

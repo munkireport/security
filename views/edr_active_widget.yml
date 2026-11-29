@@ -1,0 +1,21 @@
+type: button
+widget_id: edr_active-widget
+api_url: /module/security/get_edr_active_stats
+i18n_title: security.edr_active
+listing_link: /show/listing/security/security
+icon: fa-bug
+i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.edr_active
+buttons:
+  - label: no
+    i18n_label: no
+    class: btn-danger
+    search_component: edr_active_no
+  - label: unknown
+    i18n_label: unknown
+    class: btn-warning
+    search_component: edr_active_unknown
+  - label: yes
+    i18n_label: yes
+    class: btn-success
+    search_component: edr_active_yes

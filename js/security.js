@@ -120,6 +120,80 @@ var formatSecurityActivationLock = function(colNumber, row){
     col.html(colvar)
 }
 
+// Optional: formatters for EDR fields (keep simple labels)
+var formatSecurityEdrBool = function(colNumber, row){
+    var col = $('td:eq('+colNumber+')', row),
+        colvar = col.text();
+    if(colvar === ''){ col.html('<span class="label label-warning">'+i18n.t('unknown')+'</span>'); return; }
+    col.html(colvar == '1' ? '<span class="label label-success">'+i18n.t('yes')+'</span>' : '<span class="label label-danger">'+i18n.t('no')+'</span>');
+}
+
+var formatSecuritySSHUsers = function(colNumber, row){
+    var col = $('td:eq('+colNumber+')', row),
+        colvar = col.text();
+    
+    if(colvar){
+        if(colvar.toLowerCase().includes('all users') || 
+           colvar.toLowerCase().includes('all users permitted')){
+            col.html('<span class="label label-danger">'+colvar+'</span>');
+        } else if(colvar.toLowerCase().includes('disabled')){
+            col.html('<span class="label label-success">'+colvar+'</span>');
+        } else {
+            col.html('<span class="label label-warning">'+colvar+'</span>');
+        }
+    }
+}
+
+var formatSecuritySSHGroups = function(colNumber, row){
+    var col = $('td:eq('+colNumber+')', row),
+        colvar = col.text();
+    
+    if(colvar){
+        if(colvar.toLowerCase().includes('all groups') || 
+           colvar.toLowerCase().includes('all users') || 
+           colvar.toLowerCase().includes('all users permitted')){
+            col.html('<span class="label label-danger">'+colvar+'</span>');
+        } else if(colvar.toLowerCase().includes('disabled')){
+            col.html('<span class="label label-success">'+colvar+'</span>');
+        } else {
+            col.html('<span class="label label-warning">'+colvar+'</span>');
+        }
+    }
+}
+
+var formatSecurityARDUsers = function(colNumber, row){
+    var col = $('td:eq('+colNumber+')', row),
+        colvar = col.text();
+    
+    if(colvar){
+        if(colvar.toLowerCase().includes('all users') || 
+           colvar.toLowerCase().includes('all users permitted')){
+            col.html('<span class="label label-danger">'+colvar+'</span>');
+        } else if(colvar.toLowerCase().includes('disabled')){
+            col.html('<span class="label label-success">'+colvar+'</span>');
+        } else {
+            col.html('<span class="label label-warning">'+colvar+'</span>');
+        }
+    }
+}
+
+var formatSecurityARDGroups = function(colNumber, row){
+    var col = $('td:eq('+colNumber+')', row),
+        colvar = col.text();
+    
+    if(colvar){
+        if(colvar.toLowerCase().includes('all groups') || 
+           colvar.toLowerCase().includes('all users') || 
+           colvar.toLowerCase().includes('all users permitted')){
+            col.html('<span class="label label-danger">'+colvar+'</span>');
+        } else if(colvar.toLowerCase().includes('disabled')){
+            col.html('<span class="label label-success">'+colvar+'</span>');
+        } else {
+            col.html('<span class="label label-warning">'+colvar+'</span>');
+        }
+    }
+}
+
 var formatSecuritytimestampToMoment =  function(colNumber, row){
     var col = $('td:eq('+colNumber+')', row),
         colvar = col.text();
@@ -149,6 +223,15 @@ var fv_state = function(colNumber, d){
         // Clear global search
         d.search.value = '';
     }
+
+    // Look for 'Unknown' keyword
+    if(d.search.value.match(/^filevault_unknown$/))
+    {
+        // Add column specific search
+        d.columns[colNumber].search.value = 'IS NULL';
+        // Clear global search
+        d.search.value = '';
+    }
 }
 
 var ssh_state = function(colNumber, d){
@@ -165,8 +248,8 @@ var ssh_state = function(colNumber, d){
     if(d.search.value.match(/^ssh_on$/))
     {
         // Add column specific search
-        d.columns[colNumber].search.value = '^(?!.*SSH Disabled).*';
-        console.log("Column search value:", d.columns[colNumber].search.value);
+        // Use not-equals to avoid unsupported regex on server side
+        d.columns[colNumber].search.value = '!= SSH Disabled';
         // Clear global search
         d.search.value = '';
     }
@@ -251,6 +334,25 @@ var firewall_state = function(colNumber, d){
     }
 }
 
+// Firmware password filter (Yes/No/Not Supported)
+var firmwarepw_state = function(colNumber, d){
+    if(d.search.value.match(/^firmwarepw_enabled$/))
+    {
+        d.columns[colNumber].search.value = 'Yes';
+        d.search.value = '';
+    }
+    if(d.search.value.match(/^firmwarepw_disabled$/))
+    {
+        d.columns[colNumber].search.value = 'No';
+        d.search.value = '';
+    }
+    if(d.search.value.match(/^firmwarepw_unsupported$/))
+    {
+        d.columns[colNumber].search.value = 'Not Supported';
+        d.search.value = '';
+    }
+}
+
 var console_session_locked_state = function(colNumber, d){
     // Look for '7' keyword
     if(d.search.value.match(/^console_session_locked_yes_do/))
@@ -312,6 +414,149 @@ var console_session_locked_state = function(colNumber, d){
         // Add column specific search
         d.columns[colNumber].search.value = '= 0';
         // Clear global search
+        d.search.value = '';
+    }
+}
+
+var third_party_kexts_state = function(colNumber, d){
+    // Look for 'third_party_kexts = Enabled' keyword
+    if(d.search.value.match(/^third_party_kexts = Enabled$/))
+    {
+        // Add column specific search
+        d.columns[colNumber].search.value = 'Enabled';
+        // Clear global search
+        d.search.value = '';
+    }
+
+    // Look for 'third_party_kexts = Disabled' keyword
+    if(d.search.value.match(/^third_party_kexts = Disabled$/))
+    {
+        // Add column specific search
+        d.columns[colNumber].search.value = 'Disabled';
+        // Clear global search
+        d.search.value = '';
+    }
+}
+
+// SKEL (Secure Kext Loading) state filter
+var skel_state = function(colNumber, d){
+    // Match 'skel_state = 0'
+    if(d.search.value.match(/^skel_state\s*=\s*0$/))
+    {
+        d.columns[colNumber].search.value = '= 0';
+        d.search.value = '';
+    }
+    // Match 'skel_state = 1'
+    if(d.search.value.match(/^skel_state\s*=\s*1$/))
+    {
+        d.columns[colNumber].search.value = '= 1';
+        d.search.value = '';
+    }
+}
+
+// Root user enabled/disabled filter
+var root_user_state = function(colNumber, d){
+    // Match 'root_user = 0' (disabled)
+    if(d.search.value.match(/^root_user\s*=\s*0$/))
+    {
+        d.columns[colNumber].search.value = '= 0';
+        d.search.value = '';
+    }
+    // Match 'root_user = 1' (enabled)
+    if(d.search.value.match(/^root_user\s*=\s*1$/))
+    {
+        d.columns[colNumber].search.value = '= 1';
+        d.search.value = '';
+    }
+}
+
+var user_mdm_control_state = function(colNumber, d){
+    // Look for 'user_mdm_control = Enabled' keyword
+    if(d.search.value.match(/^user_mdm_control = Enabled$/))
+    {
+        // Add column specific search
+        d.columns[colNumber].search.value = 'Enabled';
+        // Clear global search
+        d.search.value = '';
+    }
+
+    // Look for 'user_mdm_control = Disabled' keyword
+    if(d.search.value.match(/^user_mdm_control = Disabled$/))
+    {
+        // Add column specific search
+        d.columns[colNumber].search.value = 'Disabled';
+        // Clear global search
+        d.search.value = '';
+    }
+}
+
+var dep_mdm_control_state = function(colNumber, d){
+    // Look for 'dep_mdm_control = Enabled' keyword
+    if(d.search.value.match(/^dep_mdm_control = Enabled$/))
+    {
+        // Add column specific search
+        d.columns[colNumber].search.value = 'Enabled';
+        // Clear global search
+        d.search.value = '';
+    }
+
+    // Look for 'dep_mdm_control = Disabled' keyword
+    if(d.search.value.match(/^dep_mdm_control = Disabled$/))
+    {
+        // Add column specific search
+        d.columns[colNumber].search.value = 'Disabled';
+        // Clear global search
+        d.search.value = '';
+    }
+}
+
+// Generic filter hooks used by listing when search_component name matches
+var edr_active_state = function(colNumber, d){
+    if(d.search.value.match(/^edr_active_yes$/)){
+        d.columns[colNumber].search.value = '= 1';
+        d.search.value = '';
+    }
+    if(d.search.value.match(/^edr_active_no$/)){
+        d.columns[colNumber].search.value = '= 0';
+        d.search.value = '';
+    }
+    if(d.search.value.match(/^edr_active_unknown$/)){
+        d.columns[colNumber].search.value = 'IS NULL';
+        d.search.value = '';
+    }
+}
+
+var edr_present_state = function(colNumber, d){
+    if(d.search.value.match(/^edr_present_yes$/)){
+        d.columns[colNumber].search.value = '= 1';
+        d.search.value = '';
+    }
+    if(d.search.value.match(/^edr_present_no$/)){
+        d.columns[colNumber].search.value = '= 0';
+        d.search.value = '';
+    }
+    if(d.search.value.match(/^edr_present_unknown$/)){
+        d.columns[colNumber].search.value = 'IS NULL';
+        d.search.value = '';
+    }
+}
+
+// Activation Lock filter
+var activation_lock_state = function(colNumber, d){
+    if(d.search.value.match(/^activation_lock_enabled$/))
+    {
+        d.columns[colNumber].search.value = 'activation_lock_enabled';
+        d.search.value = '';
+    }
+    if(d.search.value.match(/^activation_lock_disabled$/))
+    {
+        d.columns[colNumber].search.value = 'activation_lock_disabled';
+        d.search.value = '';
+    }
+    if(d.search.value.match(/^activation_lock_unsupported$/))
+    {
+        // Note: DB stores 'not_supported'
+        d.columns[colNumber].search.value = 'not_supported';
         d.search.value = '';
     }
 }

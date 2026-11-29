@@ -1,0 +1,11 @@
+type: scrollbox
+widget_id: edr_vendor-widget
+api_url: /module/security/get_edr_vendor_list
+i18n_title: security.edr_vendor
+i18n_tooltip: security.tooltips.edr_vendor
+listing_link: /show/listing/security/security
+icon: fa-industry
+i18nEmptyResult: no_clients
+search_key: label
+badge: count
+

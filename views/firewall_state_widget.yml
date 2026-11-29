@@ -5,6 +5,7 @@ i18n_title: security.firewall_state
 listing_link: /show/listing/security/security
 icon: fa-fire
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.firewall
 buttons:
   - label: disabled
     i18n_label: disabled

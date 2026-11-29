@@ -46,3 +46,7 @@ widgets:
         view: dep_mdm_control_widget
     screen_locked:
         view: screen_locked_widget
+    edr_active:
+        view: edr_active_widget
+    edr_vendor:
+        view: edr_vendor_widget

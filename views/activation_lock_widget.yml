@@ -5,6 +5,7 @@ i18n_title: security.activation_lock_status
 listing_link: /show/listing/security/security
 icon: fa-lock
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.activation_lock
 buttons:
   - label: Enabled
     i18n_label: enabled
@@ -17,4 +18,4 @@ buttons:
   - label: Notsupported
     i18n_label: security.unsupported
     class: btn-info
-    search_component: not_suppported
+    search_component: activation_lock_unsupported
