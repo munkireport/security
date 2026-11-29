@@ -29,6 +29,9 @@ class Security_model extends Eloquent
 		'as_dep_mdm_control',
 		'apple_setup_timestamp',
 		'console_session_locked',
+        'edr_present',
+        'edr_vendor',
+        'edr_active',
 	];
 
 	public $timestamps = false;
