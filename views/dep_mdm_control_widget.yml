@@ -2,8 +2,9 @@ type: button
 widget_id: dep_mdm_control-widget
 api_url: /module/security/get_dep_mdm_control
 i18n_title: security.dep_mdm_control
+i18n_tooltip: security.tooltips.dep_mdm_control
 listing_link: /show/listing/security/security
-icon: fa-dot-circle-o
+icon: fa-server
 i18nEmptyResult: no_clients
 buttons:
   - label: Disabled

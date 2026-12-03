@@ -5,6 +5,7 @@ i18n_title: security.filevault_status
 listing_link: /show/listing/security/security
 icon: fa-lock
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.filevault
 buttons:
   - label: Off
     i18n_label: unencrypted
@@ -17,3 +18,4 @@ buttons:
   - label: Unknown
     i18n_label: unknown
     class: btn-info
+    search_component: filevault_unknown

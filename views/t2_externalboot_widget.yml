@@ -5,6 +5,7 @@ i18n_title: security.t2_externalboot
 listing_link: /show/listing/security/security
 icon: fa-external-link-square
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.t2_externalboot
 buttons:
   - label: externalbooton
     i18n_label: on

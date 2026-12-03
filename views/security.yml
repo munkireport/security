@@ -21,3 +21,6 @@ row5:
 row6:
   third_party_kexts:
   screen_locked:
+row7:
+  edr_active:
+  edr_vendor:

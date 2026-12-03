@@ -2,8 +2,9 @@ type: button
 widget_id: screen_locked-widget
 api_url: /module/security/get_screen_locked
 i18n_title: security.console_session_locked
+i18n_tooltip: security.tooltips.screen_locked
 listing_link: /show/listing/security/security
-icon: fa-lock
+icon: fa-laptop
 i18nEmptyResult: no_clients
 buttons:
   - label: No-DisplayOff

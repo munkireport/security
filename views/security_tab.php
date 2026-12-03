@@ -1,6 +1,8 @@
 <div id="security-tab"></div>
 <h2 data-i18n="security.security"></h2>
 <div class="tab-pane col-md-4" id="security-tab">
+
+    
     <table class="table table-striped">
         <tr>
             <th data-i18n="security.gatekeeper"></th>
@@ -9,6 +11,18 @@
         <tr>
             <th data-i18n="security.sip"></th>
             <td id="security-sip"></td>
+        </tr>
+        <tr>
+            <th data-i18n="security.edr_present"></th>
+            <td id="security-edr-present"></td>
+        </tr>
+        <tr>
+            <th data-i18n="security.edr_vendor"></th>
+            <td id="security-edr-vendor"></td>
+        </tr>
+        <tr>
+            <th data-i18n="security.edr_active"></th>
+            <td id="security-edr-active"></td>
         </tr>
         <tr>
             <th data-i18n="security.filevault_status"></th>
@@ -92,7 +106,25 @@
 
 <script>
 $(document).on('appReady', function(){
-    $.getJSON(appUrl + '/module/security/get_data/' + serialNumber, function(data){
+    window.getSecurityDetailData = window.getSecurityDetailData || function() {
+        if (window.mrSecurityDetailData) {
+            return $.Deferred().resolve(window.mrSecurityDetailData).promise();
+        }
+
+        if (!window.mrSecurityDetailPromise) {
+            window.mrSecurityDetailPromise = $.getJSON(appUrl + '/module/security/get_data/' + serialNumber)
+                .done(function(data) {
+                    window.mrSecurityDetailData = data;
+                })
+                .fail(function() {
+                    window.mrSecurityDetailPromise = null;
+                });
+        }
+
+        return window.mrSecurityDetailPromise;
+    };
+
+    window.getSecurityDetailData().done(function(data){
         // Check if we have data
         if(!data || !data[0]){
             $('#security-tab')
@@ -101,10 +133,10 @@ $(document).on('appReady', function(){
                     .text(i18n.t('no_data')));
             return;
         }
-
+        
         // Use first item from data array
         var item = data[0];
-
+        
         // Gatekeeper status
         $('#security-gatekeeper').html(function(){
             if(item.gatekeeper == 'Active'){
@@ -123,6 +155,34 @@ $(document).on('appReady', function(){
             return item.sip == 'Not Supported' ? 
                 '<span class="label label-info">'+i18n.t('unsupported')+'</span>' : 
                 '<span class="label label-danger">'+i18n.t('disabled')+'</span>';
+        });
+
+        // EDR present
+        $('#security-edr-present').html(function(){
+            if (typeof item.edr_present === 'undefined' || item.edr_present === null || item.edr_present === ''){
+                return '<span class="label label-warning">'+i18n.t('unknown')+'</span>';
+            }
+            return parseInt(item.edr_present) === 1 ? 
+                '<span class="label label-success">'+i18n.t('yes')+'</span>' : 
+                '<span class="label label-danger">'+i18n.t('no')+'</span>';
+        });
+
+        // EDR vendor
+        $('#security-edr-vendor').html(function(){
+            if (item.edr_vendor){
+                return item.edr_vendor;
+            }
+            return '<span class="label label-warning">'+i18n.t('unknown')+'</span>';
+        });
+
+        // EDR active
+        $('#security-edr-active').html(function(){
+            if (typeof item.edr_active === 'undefined' || item.edr_active === null || item.edr_active === ''){
+                return '<span class="label label-warning">'+i18n.t('unknown')+'</span>';
+            }
+            return parseInt(item.edr_active) === 1 ? 
+                '<span class="label label-success">'+i18n.t('yes')+'</span>' : 
+                '<span class="label label-danger">'+i18n.t('no')+'</span>';
         });
 
         // FileVault Status
@@ -164,12 +224,64 @@ $(document).on('appReady', function(){
         });
 
         // SSH Users and Groups
-        $('#security-ssh-users').text(item.ssh_users);
-        $('#security-ssh-groups').text(item.ssh_groups);
+        $('#security-ssh-users').html(function(){
+            if(!item.ssh_users) return '';
+            
+            var text = item.ssh_users;
+            if(text.toLowerCase().includes('all users') || 
+               text.toLowerCase().includes('all users permitted')){
+                return '<span class="label label-danger">'+text+'</span>';
+            } else if(text.toLowerCase().includes('disabled')){
+                return '<span class="label label-success">'+text+'</span>';
+            } else {
+                return '<span class="label label-warning">'+text+'</span>';
+            }
+        });
+        
+        $('#security-ssh-groups').html(function(){
+            if(!item.ssh_groups) return '';
+            
+            var text = item.ssh_groups;
+            if(text.toLowerCase().includes('all groups') || 
+               text.toLowerCase().includes('all users') || 
+               text.toLowerCase().includes('all users permitted')){
+                return '<span class="label label-danger">'+text+'</span>';
+            } else if(text.toLowerCase().includes('disabled')){
+                return '<span class="label label-success">'+text+'</span>';
+            } else {
+                return '<span class="label label-warning">'+text+'</span>';
+            }
+        });
 
         // ARD Users and Groups
-        $('#security-ard-users').text(item.ard_users);
-        $('#security-ard-groups').text(item.ard_groups);
+        $('#security-ard-users').html(function(){
+            if(!item.ard_users) return '';
+            
+            var text = item.ard_users;
+            if(text.toLowerCase().includes('all users') || 
+               text.toLowerCase().includes('all users permitted')){
+                return '<span class="label label-danger">'+text+'</span>';
+            } else if(text.toLowerCase().includes('disabled')){
+                return '<span class="label label-success">'+text+'</span>';
+            } else {
+                return '<span class="label label-warning">'+text+'</span>';
+            }
+        });
+        
+        $('#security-ard-groups').html(function(){
+            if(!item.ard_groups) return '';
+            
+            var text = item.ard_groups;
+            if(text.toLowerCase().includes('all groups') || 
+               text.toLowerCase().includes('all users permitted') || 
+               text.toLowerCase().includes('all users')){
+                return '<span class="label label-danger">'+text+'</span>';
+            } else if(text.toLowerCase().includes('disabled')){
+                return '<span class="label label-success">'+text+'</span>';
+            } else {
+                return '<span class="label label-warning">'+text+'</span>';
+            }
+        });
 
         // SKEL State
         $('#security-skel').html(function(){

@@ -2,6 +2,7 @@ type: button
 widget_id: as_securit_mode-widget
 api_url: /module/security/get_security_mode_stats
 i18n_title: security.security_mode
+i18n_tooltip: security.tooltips.as_security_mode
 listing_link: /show/listing/security/security
 icon: fa-shield
 i18nEmptyResult: no_clients

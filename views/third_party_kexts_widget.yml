@@ -2,8 +2,9 @@ type: button
 widget_id: third_party_kexts-widget
 api_url: /module/security/get_third_party_kexts
 i18n_title: security.third_party_kexts
+i18n_tooltip: security.tooltips.third_party_kexts
 listing_link: /show/listing/security/security
-icon: fa-puzzle-piece
+icon: fa-cubes
 i18nEmptyResult: no_clients
 buttons:
   - label: Enabled

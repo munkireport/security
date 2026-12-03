@@ -2,6 +2,7 @@ type: button
 widget_id: user_mdm_control-widget
 api_url: /module/security/get_user_mdm_control
 i18n_title: security.user_mdm_control
+i18n_tooltip: security.tooltips.user_mdm_control
 listing_link: /show/listing/security/security
 icon: fa-user
 i18nEmptyResult: no_clients

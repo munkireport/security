@@ -5,6 +5,7 @@ i18n_title: security.t2_secureboot
 listing_link: /show/listing/security/security
 icon: fa-shield
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.t2_secureboot
 buttons:
   - label: securebootoff
     i18n_label: security.off

@@ -3,15 +3,19 @@ widget_id: firmwarepw-widget
 api_url: /module/security/get_firmwarepw_stats
 i18n_title: security.firmwarepw
 listing_link: /show/listing/security/security
-icon: fa-lock
+icon: fa-key
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.firmware_password
 buttons:
   - label: disabled
     i18n_label: disabled
     class: btn-danger
+    search_component: firmwarepw_disabled
   - label: enabled
     i18n_label: enabled
     class: btn-success
+    search_component: firmwarepw_enabled
   - label: notsupported
     i18n_label: unsupported
     class: btn-info
+    search_component: firmwarepw_unsupported

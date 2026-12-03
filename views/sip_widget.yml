@@ -5,6 +5,7 @@ i18n_title: security.sip_status
 listing_link: /show/listing/security/security
 icon: fa-shield
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.sip
 buttons:
   - label: Disabled
     i18n_label: security.sip_disabled

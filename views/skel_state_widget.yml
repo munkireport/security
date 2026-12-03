@@ -5,6 +5,7 @@ i18n_title: security.skel.kext-loading
 listing_link: /show/listing/security/security
 icon: fa-puzzle-piece
 i18nEmptyResult: no_clients
+i18n_tooltip: security.tooltips.skel
 buttons:
   - label: disabled
     i18n_label: security.skel.all-approved
